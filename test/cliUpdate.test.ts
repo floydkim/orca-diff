@@ -16,6 +16,8 @@ beforeEach(async () => {
   await installation.commit({
     'bin/orca-diff.ts': await readFile(new URL('../bin/orca-diff.ts', import.meta.url), 'utf8'),
     'server/config.ts': await readFile(new URL('../server/config.ts', import.meta.url), 'utf8'),
+    'server/git/history.ts': await readFile(new URL('../server/git/history.ts', import.meta.url), 'utf8'),
+    'server/git/run.ts': await readFile(new URL('../server/git/run.ts', import.meta.url), 'utf8'),
     'package.json': JSON.stringify({ type: 'module', scripts: { update: 'node -p "process.cwd()"' } }),
   }, '설치 클론 준비');
   await installation.run(['remote', 'add', 'origin', '.']);

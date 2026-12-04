@@ -46,6 +46,15 @@ orca-diff ~/projects/other-repo
 
 이때 피드백은 탭을 연 워크트리의 터미널로 보냅니다. 받는 에이전트의 작업 폴더와 리뷰 대상이 다르므로, 피드백 머리글에 경로의 기준 저장소를 함께 적습니다.
 
+에이전트가 작업 중인 워크트리에서 아래 명령을 실행하면 기존 리뷰 탭을 그대로 두고 새 탭을 엽니다.
+
+```bash
+orca-diff --new
+orca-diff --branch feat/example
+```
+
+`--new`는 현재 체크아웃한 브랜치를 보여줍니다. `--branch`는 로컬 또는 원격 추적 브랜치(예: `origin/feat/example`)를 새 탭에서 보여줍니다. 경로를 함께 지정할 수 있으며, Git 체크아웃은 바뀌지 않습니다.
+
 옵션과 인자는 `orca-diff --help`로 볼 수 있습니다. `npm link`로 설치했다면 기존 명령 `orca-review`도 같은 CLI를 실행합니다.
 
 ## 업데이트

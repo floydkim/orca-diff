@@ -1,5 +1,5 @@
 import { SearchEverywhere } from './SearchEverywhere.tsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { type Branches, getBranches, getWorktrees, HOST, KEY, WT } from '../api.ts';
 import { FontSettingsButton } from '../settings/FontSettingsButton.tsx';
 import { useStore } from '../store.ts';
@@ -11,24 +11,45 @@ interface Props {
 }
 
 export function TopBar({ leftPaneVisible, onToggleLeftPane, atBottom }: Props) {
-  const { branch, base, setBranch, toast } = useStore();
+  const { branch, base, setBranch, toast, refreshTick } = useStore();
   const [worktrees, setWorktrees] = useState<{ path: string; branch: string | null }[]>([]);
   const [branches, setBranches] = useState<Branches | null>(null);
+  const [pickerRefresh, refreshPickers] = useReducer((count: number) => count + 1, 0);
 
   useEffect(() => {
-    getWorktrees().then(setWorktrees).catch((e: Error) => toast(`워크트리 목록 실패: ${e.message}`, 'error'));
+    let cancelled = false;
+    getWorktrees()
+      .then((list) => { if (!cancelled) setWorktrees(list); })
+      .catch((e: Error) => { if (!cancelled) toast(`워크트리 목록 실패: ${e.message}`, 'error'); });
     getBranches()
       .then((b) => {
+        if (cancelled) return;
         setBranches(b);
         const saved = useStore.getState().branch;
         if (saved && (saved === (b.current ?? 'HEAD') || b.local.includes(saved) || b.remote.includes(saved))) {
           useStore.setState({ base: b.base });
-        } else {
-          setBranch(b.current ?? 'HEAD', b.base);
+          return;
         }
+        const requested = saved === null ? new URLSearchParams(location.search).get('branch') : null;
+        if (requested !== null && (b.local.includes(requested) || b.remote.includes(requested))) {
+          setBranch(requested, b.base);
+          return;
+        }
+        if (requested !== null) toast(`브랜치를 찾을 수 없습니다: ${requested}`, 'error');
+        setBranch(b.current ?? 'HEAD', b.base);
       })
-      .catch((e: Error) => toast(`브랜치 목록 실패: ${e.message}`, 'error'));
-  }, [setBranch, toast]);
+      .catch((e: Error) => { if (!cancelled) toast(`브랜치 목록 실패: ${e.message}`, 'error'); });
+    return () => { cancelled = true; };
+  }, [pickerRefresh, refreshTick, setBranch, toast]);
+
+  useEffect(() => {
+    window.addEventListener('focus', refreshPickers);
+    return () => window.removeEventListener('focus', refreshPickers);
+  }, []);
+
+  const onPickerKeyDown = (event: React.KeyboardEvent<HTMLSelectElement>) => {
+    if (event.key === 'Enter' || event.key === ' ' || (event.altKey && event.key === 'ArrowDown')) refreshPickers();
+  };
 
   const switchWorktree = (path: string) => {
     location.search = `?${new URLSearchParams({ key: KEY, wt: path, ...(HOST ? { host: HOST } : {}) })}`;
@@ -53,7 +74,7 @@ export function TopBar({ leftPaneVisible, onToggleLeftPane, atBottom }: Props) {
       </button>
       <label>
         워크트리
-        <select value={WT} onChange={(e) => switchWorktree(e.target.value)}>
+        <select value={WT} onPointerDown={refreshPickers} onKeyDown={onPickerKeyDown} onChange={(e) => switchWorktree(e.target.value)}>
           {worktrees.length === 0 && <option value={WT}>{WT}</option>}
           {worktrees.map((w) => (
             <option key={w.path} value={w.path}>
@@ -64,7 +85,7 @@ export function TopBar({ leftPaneVisible, onToggleLeftPane, atBottom }: Props) {
       </label>
       <label>
         브랜치
-        <select value={branch ?? ''} onChange={(e) => setBranch(e.target.value, base)}>
+        <select value={branch ?? ''} onPointerDown={refreshPickers} onKeyDown={onPickerKeyDown} onChange={(e) => setBranch(e.target.value, base)}>
           {branches?.current === null && <option value="HEAD">HEAD (detached)</option>}
           <optgroup label="Local">
             {branches?.local.map((b) => <option key={b} value={b}>{b}</option>)}
