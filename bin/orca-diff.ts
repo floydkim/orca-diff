@@ -103,7 +103,7 @@ async function updateInstallation() {
   process.exitCode = result.status ?? 1;
 }
 
-const USAGE = `사용법: orca-diff [경로] [--new] [--branch <브랜치>]
+const USAGE = `사용법: orca-diff [경로] [--new] [--branch <브랜치>] [--url-only]
         orca-diff [--restart | --update | --help]
 
 에이전트가 만든 변경을 리뷰하는 로컬 git 리뷰 화면을 엽니다. 리뷰 화면은 git에 아무것도 쓰지 않습니다.
@@ -115,11 +115,15 @@ const USAGE = `사용법: orca-diff [경로] [--new] [--branch <브랜치>]
   orca-diff --new        현재 체크아웃한 브랜치의 리뷰 화면을 새 탭으로 엽니다.
   orca-diff --branch <브랜치>
                          지정한 로컬 또는 원격 추적 브랜치의 리뷰 화면을 새 탭으로 엽니다.
+  orca-diff --url-only   리뷰 서버를 시작하거나 실행 중인 서버를 재사용합니다.
+                         Orca 탭이나 기본 브라우저를 열지 않고 리뷰 URL만 표준 출력에 씁니다.
+                         다른 앱이 리뷰 화면을 직접 열 때 사용합니다.
+                         URL에는 서버 접속 키가 포함되어 있으니 공유하지 마세요.
   orca-diff --restart    실행 중인 리뷰 서버를 새 코드로 다시 띄웁니다. 탭은 열지 않습니다.
   orca-diff --update     설치 클론을 업데이트하고 빌드한 뒤 리뷰 서버를 다시 띄웁니다.
   orca-diff --help, -h   이 도움말을 출력합니다.
 
-Orca가 없으면 기본 브라우저로 엽니다. 서버 포트는 ${PORT}이고 ORCA_REVIEW_PORT로 바꿀 수 있습니다.`;
+화면을 열 때 Orca가 없으면 기본 브라우저를 사용합니다. 서버 포트는 ${PORT}이고 ORCA_REVIEW_PORT로 바꿀 수 있습니다.`;
 
 async function main() {
   const args = process.argv.slice(2);
@@ -130,6 +134,7 @@ async function main() {
     options: {
       new: { type: 'boolean' },
       branch: { type: 'string' },
+      'url-only': { type: 'boolean' },
       restart: { type: 'boolean' },
       update: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
@@ -170,7 +175,7 @@ async function main() {
   const key = loadOrCreateKey();
   await ensureServer(key);
   const url = `http://127.0.0.1:${PORT}/?${new URLSearchParams({ key, wt, ...(host && host !== wt ? { host } : {}), ...(branch ? { branch } : {}) })}`;
-  await openUrl(url, host ?? wt, values.new === true || branch !== undefined);
+  if (!values['url-only']) await openUrl(url, host ?? wt, values.new === true || branch !== undefined);
   console.log(url);
 }
 
