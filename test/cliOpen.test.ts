@@ -62,8 +62,10 @@ test('옵션 없이 열면 기존 탭으로 전환한다', async () => {
   ]);
 });
 
-test('새 탭 옵션은 기존 탭이 있어도 새 리뷰 탭을 연다', async () => {
+test('새 탭 옵션은 현재 체크아웃한 브랜치를 새 리뷰 탭으로 연다', async () => {
+  await fixture.run(['switch', '-c', 'feat/current']);
   await run('--new');
+  url.searchParams.set('branch', 'feat/current');
   expect(await orcaCalls()).toEqual([['tab', 'create', '--url', url.href, '--worktree', `path:${worktree}`]]);
 });
 

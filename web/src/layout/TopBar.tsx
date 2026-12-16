@@ -1,6 +1,6 @@
 import { SearchEverywhere } from './SearchEverywhere.tsx';
 import { useEffect, useReducer, useState } from 'react';
-import { type Branches, getBranches, getWorktrees, HOST, KEY, WT } from '../api.ts';
+import { type Branches, getBranches, getWorktrees, HOST, KEY, REQUESTED_BRANCH, WT } from '../api.ts';
 import { FontSettingsButton } from '../settings/FontSettingsButton.tsx';
 import { useStore } from '../store.ts';
 
@@ -30,8 +30,8 @@ export function TopBar({ leftPaneVisible, onToggleLeftPane, atBottom }: Props) {
           useStore.setState({ base: b.base });
           return;
         }
-        const requested = saved === null ? new URLSearchParams(location.search).get('branch') : null;
-        if (requested !== null && (b.local.includes(requested) || b.remote.includes(requested))) {
+        const requested = saved === null ? REQUESTED_BRANCH : null;
+        if (requested !== null && (requested === (b.current ?? 'HEAD') || b.local.includes(requested) || b.remote.includes(requested))) {
           setBranch(requested, b.base);
           return;
         }

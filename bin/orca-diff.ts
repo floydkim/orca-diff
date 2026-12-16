@@ -165,17 +165,19 @@ async function main() {
     console.error(target ? `${target}는 git 저장소가 아닙니다.` : 'git 워크트리 안에서 실행하거나, 리뷰할 저장소 경로를 인자로 주세요.');
     process.exit(1);
   }
-  const branch = values.branch;
-  if (branch !== undefined) {
-    const { local, remote } = await listBranches(wt);
-    if (!local.includes(branch) && !remote.includes(branch)) {
+  let branch = values.branch;
+  if (values.new || branch !== undefined) {
+    const { current, local, remote } = await listBranches(wt);
+    if (branch === undefined) {
+      branch = current ?? 'HEAD';
+    } else if (branch !== (current ?? 'HEAD') && !local.includes(branch) && !remote.includes(branch)) {
       throw new Error(`브랜치를 찾을 수 없습니다: ${branch} (${wt})`);
     }
   }
   const key = loadOrCreateKey();
   await ensureServer(key);
   const url = `http://127.0.0.1:${PORT}/?${new URLSearchParams({ key, wt, ...(host && host !== wt ? { host } : {}), ...(branch ? { branch } : {}) })}`;
-  if (!values['url-only']) await openUrl(url, host ?? wt, values.new === true || branch !== undefined);
+  if (!values['url-only']) await openUrl(url, host ?? wt, branch !== undefined);
   console.log(url);
 }
 

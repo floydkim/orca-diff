@@ -4,6 +4,7 @@ import type { ReviewComment } from './feedback/model.ts';
 const params = new URLSearchParams(location.search);
 export const KEY = params.get('key') ?? '';
 export const WT = params.get('wt') ?? '';
+export const REQUESTED_BRANCH = params.get('branch');
 // 리뷰 대상과 다른 Orca 워크트리에서 탭을 열었을 때만 있습니다
 export const HOST = params.get('host') ?? '';
 
