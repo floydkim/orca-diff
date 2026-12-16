@@ -3,7 +3,7 @@ import { loadThemeMode } from './settings/theme.ts';
 import './styles.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { KEY, WT } from './api.ts';
+import { KEY, REQUESTED_BRANCH, WT } from './api.ts';
 import { loadPrefs } from './prefs.ts';
 
 const root = createRoot(document.getElementById('root')!);
@@ -28,6 +28,10 @@ async function start() {
     const raw = localStorage.getItem(key);
     if (raw) {
       const { usages, ...state } = JSON.parse(raw) as ReturnType<typeof snapshot>;
+      if (REQUESTED_BRANCH !== null && REQUESTED_BRANCH !== state.branch) {
+        state.branch = null;
+        state.selection = { mode: 'worktree' };
+      }
       useStore.setState(state);
       useNavUi.setState({ usages });
     }
