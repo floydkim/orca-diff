@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { type DiffAttachContext, DiffTab } from './diff/DiffTab.tsx';
 import { FileTab } from './diff/FileTab.tsx';
+import { FileHistoryDialog } from './diff/FileHistoryDialog.tsx';
+import { LineBlameDialog, openLineBlame } from './diff/LineBlameDialog.tsx';
 import { BottomPanel } from './layout/BottomPanel.tsx';
 import { ChangesAndFiles } from './layout/ChangesAndFiles.tsx';
 import { CommitList } from './layout/CommitList.tsx';
@@ -20,13 +22,14 @@ import { UsagesPopup } from './nav/UsagesPopup.tsx';
 import { attachNavigation, type NavHandle, useGlobalNavKeys, useWarmOnFocus } from './nav/useNavigation.ts';
 import { monaco } from './monaco/setup.ts';
 import { getPref, setPref } from './prefs.ts';
-import type { Source } from '../../server/shared/types.ts';
+import type { LineBlameTarget, Source } from '../../server/shared/types.ts';
 import { type Tab, useStore } from './store.ts';
 
 interface EditorMenuOptions {
   path: string;
   nav?: NavHandle;
   comments?: { handle: CommentsHandle; side: 'old' | 'new' };
+  blameDiff?: LineBlameTarget['diff'];
   onFileComment?: () => void;
 }
 
@@ -86,6 +89,7 @@ function attachEditorMenu(editor: monaco.editor.ICodeEditor, opts: EditorMenuOpt
     if (opts.onFileComment) items.push({ label: '파일 전체에 코멘트', onSelect: opts.onFileComment });
     if (opts.comments || opts.onFileComment) items.push('separator');
     items.push(
+      { label: 'Git Blame 보기', onSelect: () => openLineBlame({ path: opts.path, line: pos.lineNumber, diff: opts.blameDiff }) },
       { label: '경로:줄 복사', onSelect: () => copyText(`${opts.path}:${range}`, '경로') },
       { label: '경로 복사', onSelect: () => copyText(opts.path, '경로') },
     );
@@ -105,7 +109,8 @@ const sourceLabel = (s: Source) =>
 
 // diff에서는 수정본(오른쪽)에서만 탐색한다. 워킹트리 unstaged가 아니면 diff에 보이는 내용 기준으로 질의한다.
 function attachDiff(ctx: DiffAttachContext): monaco.IDisposable {
-  const comments = attachComments({
+  const compareSnapshots = ctx.source.kind === 'commits' && ctx.source.compareSnapshots;
+  const comments = compareSnapshots ? undefined : attachComments({
     source: ctx.source,
     change: ctx.change,
     editors: { old: ctx.editors.original, new: ctx.editors.modified },
@@ -120,19 +125,21 @@ function attachDiff(ctx: DiffAttachContext): monaco.IDisposable {
         contentOverride: () => override,
         origin: { source: ctx.source, change: ctx.change, label: sourceLabel(ctx.source) },
       });
-  const onFileComment = () => useFeedback.getState().openDialog({ kind: 'file', source: ctx.source, path: ctx.change.path });
+  const onFileComment = compareSnapshots ? undefined : () =>
+    useFeedback.getState().openDialog({ kind: 'file', source: ctx.source, path: ctx.change.path });
   const sides = ctx.single ? [ctx.single] : (['old', 'new'] as const);
   const menus = sides.map((side) =>
     attachEditorMenu(side === 'new' ? ctx.editors.modified : ctx.editors.original, {
       path: side === 'old' ? (ctx.change.oldPath ?? ctx.change.path) : ctx.change.path,
       nav: side === 'new' ? nav : undefined,
-      comments: { handle: comments, side },
+      comments: comments && { handle: comments, side },
+      blameDiff: { source: ctx.source, side },
       onFileComment,
     }),
   );
   return {
     dispose() {
-      comments.dispose();
+      comments?.dispose();
       nav?.dispose();
       menus.forEach((m) => m.dispose());
     },
@@ -141,6 +148,7 @@ function attachDiff(ctx: DiffAttachContext): monaco.IDisposable {
 
 function fileCommentButton(tab: Tab) {
   if (tab.kind !== 'diff') return null;
+  if (tab.source.kind === 'commits' && tab.source.compareSnapshots) return null;
   return (
     <button
       className="close"
@@ -155,7 +163,8 @@ function fileCommentButton(tab: Tab) {
   );
 }
 
-function attachFile(editor: monaco.editor.ICodeEditor, path: string): monaco.IDisposable {
+function attachFile(editor: monaco.editor.ICodeEditor, path: string, sha?: string): monaco.IDisposable {
+  if (sha) return attachEditorMenu(editor, { path, blameDiff: { source: { kind: 'commits', from: sha, to: sha }, side: 'new' } });
   const nav = attachNavigation(editor, { path, contentOverride: () => undefined });
   const menu = attachEditorMenu(editor, { path, nav });
   return {
@@ -170,7 +179,7 @@ function renderTab(tab: Tab) {
   return tab.kind === 'diff' ? (
     <DiffTab source={tab.source} change={tab.change} reveal={tab.reveal} attach={attachDiff} />
   ) : (
-    <FileTab path={tab.path} reveal={tab.reveal} attach={attachFile} />
+    <FileTab id={tab.id} path={tab.path} sha={tab.sha} reveal={tab.reveal} attach={attachFile} />
   );
 }
 
@@ -292,6 +301,8 @@ export function App() {
       <NavLoadingIndicator />
       <CommentDialog />
       <ContextMenu />
+      <LineBlameDialog />
+      <FileHistoryDialog />
       <Tooltip />
       <Toasts />
     </div>

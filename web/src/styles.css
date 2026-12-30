@@ -252,6 +252,28 @@ button.primary:hover { background: var(--primary-hover); }
 .dialog-backdrop.transparent { background: transparent; display: block; }
 .dialog { width: 560px; max-width: calc(100% - 32px); background: var(--bg); box-shadow: var(--shadow); border: 1px solid var(--border); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
 .dialog .comment-input { min-height: 120px; }
+.git-history-dialog {
+  width: min(560px, calc(100vw - 32px));
+  box-sizing: border-box;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.git-history-dialog h2 { margin: 0 0 4px; font-size: 16px; }
+.git-history-path, .git-history-list li { overflow-wrap: anywhere; }
+.git-history-path, .git-history-list small { color: var(--dim); }
+.git-history-list { max-height: 50vh; overflow: auto; margin: 8px 0; }
+.git-history-list ol { list-style: none; margin: 0; padding: 0; }
+.git-history-list li { padding: 8px 0; border-bottom: 1px solid var(--border); }
+.file-history-list li { padding: 0; display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; }
+.file-history-list input[type='checkbox'] { justify-self: center; margin: 0; }
+.file-history-list li:has(input:checked) { background: var(--selected); }
+.file-history-list li > button, .file-history-list li > div { grid-column: 2; padding: 8px; }
+.file-history-list li > button { width: 100%; text-align: left; border: 0; border-radius: 0; background: transparent; color: inherit; }
+.file-history-list li > button:hover { background: var(--hover); }
+.file-history-list .git-history-path { display: block; }
+.file-history-more { display: block; margin: 8px auto 0; }
 .feedback-delete-dialog { width: 360px; color: var(--text); }
 .feedback-delete-dialog:not([open]) { display: none; }
 .feedback-delete-dialog::backdrop { background: rgba(31, 35, 41, 0.3); }

@@ -1,4 +1,4 @@
-import type { Change, Commit, FilePair, Location, Source, Terminal } from '../../server/shared/types.ts';
+import type { Change, Commit, FileHistoryPage, FilePair, LineBlame, LineBlameTarget, Location, Source, Terminal } from '../../server/shared/types.ts';
 import type { ReviewComment } from './feedback/model.ts';
 
 const params = new URLSearchParams(location.search);
@@ -34,6 +34,10 @@ export const getCommits = (q: { ref: string; base: string | null; skip: number; 
     ...(q.base ? { base: q.base } : {}),
   });
 export const getChanges = (source: Source) => request<Change[]>('GET', '/api/changes', { source: JSON.stringify(source) });
+export const getLineBlame = ({ path, line, diff }: LineBlameTarget) =>
+  request<LineBlame>('GET', '/api/line-blame', {
+    path, line: String(line), ...(diff ? { source: JSON.stringify(diff.source), side: diff.side } : {}),
+  });
 export const getFilePair = (source: Source, change: Change) =>
   request<FilePair>('GET', '/api/file-pair', {
     source: JSON.stringify(source),
@@ -51,7 +55,9 @@ export const searchCode = (query: string, o: SearchOptions) =>
     regex: o.regex ? '1' : '0',
   });
 export const reveal = (path: string) => request<{ ok: true }>('POST', '/api/reveal', {}, { path });
-export const getFile = (path: string) => request<{ content: string }>('GET', '/api/file', { path });
+export const getFile = (path: string, sha?: string) => request<{ content: string }>('GET', '/api/file', { path, ...(sha ? { sha } : {}) });
+export const getFileHistory = (path: string, ref: string, offset = 0) =>
+  request<FileHistoryPage>('GET', '/api/file-history', { path, ref, offset: String(offset) });
 export const getDefinition = (q: NavQuery) => request<Location[]>('POST', '/api/definition', {}, q);
 export const getReferences = (q: NavQuery) => request<Location[]>('POST', '/api/references', {}, q);
 export const warmTs = (path: string) => request<{ ok: boolean }>('POST', '/api/ts/warm', {}, { path });

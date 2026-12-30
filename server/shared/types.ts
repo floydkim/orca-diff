@@ -2,7 +2,7 @@
 export type Source =
   | { kind: 'unstaged' }
   | { kind: 'staged' }
-  | { kind: 'commits'; from: string; to: string }; // 단일 커밋이면 from === to
+  | { kind: 'commits'; from: string; to: string; compareSnapshots?: true }; // 단일 커밋이면 from === to
 
 export type ChangeStatus = 'A' | 'M' | 'D' | 'R';
 
@@ -20,6 +20,28 @@ export interface Commit {
   author: string;
   email: string;
   time: number; // epoch sec
+}
+
+export interface LineBlameTarget {
+  path: string;
+  line: number;
+  diff?: { source: Source; side: 'old' | 'new' };
+}
+
+export interface LineBlame {
+  uncommitted: boolean;
+  commits: Omit<Commit, 'body' | 'email'>[];
+  truncated: boolean;
+}
+
+export interface FileHistoryEntry extends Omit<Commit, 'body' | 'email'> {
+  path: string;
+  deleted: boolean;
+}
+
+export interface FileHistoryPage {
+  entries: FileHistoryEntry[];
+  next: { ref: string; offset: number } | null;
 }
 
 export interface FilePair {

@@ -3,14 +3,14 @@ import type { Change, Source } from '../../server/shared/types.ts';
 
 export type Tab =
   | { id: string; kind: 'diff'; source: Source; change: Change; reveal?: { line: number; column: number } }
-  | { id: string; kind: 'file'; path: string; reveal?: { line: number; column: number } };
+  | { id: string; kind: 'file'; path: string; sha?: string; reveal?: { line: number; column: number } };
 
 export type CommitSelection = { mode: 'worktree' } | { mode: 'commits'; shas: string[] }; // shas: 최신 → 오래된 순
 export type BottomPanel = 'usages' | 'search' | 'feedback' | null;
 export interface NavEntry { path: string; line: number; column: number; tabId?: string | null }
 export interface Toast { id: number; message: string; tone: 'info' | 'error' }
 
-export const sourceKey = (s: Source) => (s.kind === 'commits' ? `commits:${s.from}..${s.to}` : s.kind);
+export const sourceKey = (s: Source) => (s.kind === 'commits' ? `${s.compareSnapshots ? 'snapshots' : 'commits'}:${s.from}..${s.to}` : s.kind);
 export const diffTabId = (source: Source, change: Change) => `diff:${sourceKey(source)}:${change.path}`;
 
 interface State {
@@ -32,7 +32,7 @@ interface State {
   setFilter(filter: string): void;
   select(selection: CommitSelection): void;
   openDiff(source: Source, change: Change): void;
-  openFile(path: string, reveal?: { line: number; column: number }): void;
+  openFile(path: string, reveal?: { line: number; column: number }, sha?: string): void;
   // 열려 있는 diff 탭으로 가서 수정본의 그 줄로 이동한다
   revealDiff(tabId: string, reveal: { line: number; column: number }): void;
   closeTab(id: string): void;
@@ -75,9 +75,9 @@ export const useStore = create<State>((set, get) => ({
     set({ activeTabId: id });
   },
 
-  openFile: (path, reveal) => {
-    const id = `file:${path}`;
-    const tab: Tab = { id, kind: 'file', path, reveal };
+  openFile: (path, reveal, sha) => {
+    const id = sha ? `snapshot:${sha}:${path}` : `file:${path}`;
+    const tab: Tab = { id, kind: 'file', path, reveal, sha };
     set((s) => ({
       tabs: s.tabs.some((t) => t.id === id) ? s.tabs.map((t) => (t.id === id ? tab : t)) : [...s.tabs, tab],
       activeTabId: id,

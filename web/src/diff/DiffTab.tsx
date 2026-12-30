@@ -67,6 +67,7 @@ export function DiffTab({ source, change, reveal, attach }: Props) {
   const single = change.status === 'A' ? 'new' : change.status === 'D' ? 'old' : undefined;
   const [pair, setPair] = useState<FilePair | null>(null);
   const { sideBySide, hunksOnly, formatJson: formatJsonOn, set } = usePrefs();
+  const compareSnapshots = source.kind === 'commits' && source.compareSnapshots;
   const isJson = /\.json$/i.test(change.path);
   const refreshTick = useStore((s) => s.refreshTick);
   const toast = useStore((s) => s.toast);
@@ -261,7 +262,11 @@ export function DiffTab({ source, change, reveal, attach }: Props) {
         </>
         )}
       </div>
-      {view.formatted && <div className="patch-notice">JSON 포맷 보기입니다. 줄 번호가 실제 파일과 달라서 라인 코멘트와 우클릭 메뉴를 쓸 수 없습니다(파일 전체 코멘트는 탭의 💬).</div>}
+      {view.formatted && <div className="patch-notice">
+        {compareSnapshots
+          ? 'JSON 포맷 보기에서는 우클릭 메뉴를 쓸 수 없습니다.'
+          : 'JSON 포맷 보기입니다. 줄 번호가 실제 파일과 달라서 라인 코멘트와 우클릭 메뉴를 쓸 수 없습니다(파일 전체 코멘트는 탭의 💬).'}
+      </div>}
       {view.failed && <div className="patch-notice">JSON 형식이 아니어서 원문 그대로 보여줍니다.</div>}
       {markdownPreview && <div className="markdown-pages">
         {single !== 'new' && <MarkdownPage label="변경 전" changes={mdChanges?.original} text={pair.original} />}
@@ -278,6 +283,9 @@ export function DiffTab({ source, change, reveal, attach }: Props) {
       {pair?.image && pair.tooLarge && <div className="editor-empty">12 MiB를 넘는 이미지는 미리볼 수 없습니다.</div>}
       {pair?.binary && !pair.image && <div className="editor-empty">바이너리 파일은 diff를 표시하지 않습니다</div>}
       {pair?.tooLarge && !pair.image && <PatchView source={source} change={change} />}
+      {compareSnapshots && pair && !pair.tooLarge && (!pair.binary || pair.image) && pair.original === pair.modified && (
+        <div className="patch-notice">선택한 두 커밋의 파일 내용이 같습니다.</div>
+      )}
       {!pair && <div className="editor-empty">불러오는 중…</div>}
       <div ref={host} className="monaco-host" style={{ display: showEditor ? 'block' : 'none' }} />
     </div>

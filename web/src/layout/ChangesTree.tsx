@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Change, Commit, Source } from '../../../server/shared/types.ts';
 import { getChanges, getCommits, reveal } from '../api.ts';
 import { copyText, useContextMenu } from '../contextMenu.tsx';
+import { openChangeHistory } from '../diff/FileHistoryDialog.tsx';
 import { formatCommitMessage } from '../feedback/format.ts';
 import { openCommitDialog, useFeedback } from '../feedback/storage.ts';
 import { commitsSource, sourceKey, useStore } from '../store.ts';
@@ -107,6 +108,7 @@ export function ChangesTree({ panelTabs, onRevealFile }: { panelTabs: ReactNode;
       { label: 'diff 열기', onSelect: () => openDiff(source, c) },
       { label: '현재 워크트리 파일 열기', disabled: source.kind === 'unstaged' && c.status === 'D', onSelect: () => openFile(c.path) },
       { label: '파일 트리에서 보기', onSelect: () => onRevealFile(c.path) },
+      { label: '파일 이력 보기', onSelect: () => openChangeHistory(source, c) },
       'separator',
       { label: '파일에 코멘트', onSelect: () => useFeedback.getState().openDialog({ kind: 'file', source, path: c.path }) },
       'separator',

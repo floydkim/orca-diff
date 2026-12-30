@@ -4,7 +4,8 @@ import { readFile, realpath, stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { extname, join } from 'node:path';
 import { promisify } from 'node:util';
-import { assertInside, BadRequest, listChanges, readFilePair, readPatch } from '../git/changes.ts';
+import { assertInside, BadRequest, listChanges, listFileHistory, readFilePair, readFileSnapshot, readPatch } from '../git/changes.ts';
+import { readLineBlame } from '../git/blame.ts';
 import { listBranches, listCommits, listWorktrees, resolveBaseRef } from '../git/history.ts';
 import { git, GitError } from '../git/run.ts';
 import { searchCode } from '../search.ts';
@@ -44,7 +45,7 @@ export function parseSource(raw: string | null): Source {
   const s = v as Record<string, unknown> | null;
   if (s?.kind === 'unstaged' || s?.kind === 'staged') return { kind: s.kind };
   if (s?.kind === 'commits' && typeof s.from === 'string' && typeof s.to === 'string' && isRev(s.from) && isRev(s.to)) {
-    return { kind: 'commits', from: s.from, to: s.to };
+    return { kind: 'commits', from: s.from, to: s.to, ...(s.compareSnapshots === true ? { compareSnapshots: true } : {}) };
   }
   throw new BadRequest('잘못된 source입니다');
 }
@@ -103,6 +104,18 @@ const coreRoutes: Routes = {
   },
   'GET /api/changes': ({ wt, query }) => listChanges(wt, parseSource(query.get('source'))),
   'GET /api/file-pair': ({ wt, query }) => readFilePair(wt, parseSource(query.get('source')), parseChange(query, wt)),
+  'GET /api/file-history': ({ wt, query }) =>
+    listFileHistory(wt, query.get('path') ?? '', requireRev(query.get('ref') ?? 'HEAD', 'ref'), Number(query.get('offset') ?? 0)),
+  'GET /api/line-blame': ({ wt, query }) => {
+    const path = query.get('path');
+    const line = Number(query.get('line'));
+    if (!path || !Number.isSafeInteger(line) || line < 1) throw new BadRequest('파일 경로와 줄 번호가 필요합니다');
+    const source = query.get('source');
+    if (source === null) return readLineBlame(wt, { path, line });
+    const side = query.get('side');
+    if (side !== 'old' && side !== 'new') throw new BadRequest('diff에서 조회할 쪽을 지정해야 합니다');
+    return readLineBlame(wt, { path, line, diff: { source: parseSource(source), side } });
+  },
   'GET /api/patch': ({ wt, query }) => readPatch(wt, parseSource(query.get('source')), parseChange(query, wt)),
   'POST /api/definition': ({ wt, body }) => definition(wt, parseNavQuery(body)),
   'POST /api/references': ({ wt, body }) => references(wt, parseNavQuery(body)),
@@ -122,7 +135,12 @@ const coreRoutes: Routes = {
       wholeWord: query.get('word') === '1',
     });
   },
-  'GET /api/file': async ({ wt, query }) => ({ content: await readFile(assertInside(wt, query.get('path') ?? ''), 'utf8') }),
+  'GET /api/file': async ({ wt, query }) => {
+    const path = query.get('path') ?? '';
+    const sha = query.get('sha');
+    const content = sha === null ? await readFile(assertInside(wt, path), 'utf8') : await readFileSnapshot(wt, path, sha);
+    return { content };
+  },
   // shortcut: macOS Finder(`open -R`)만 지원한다. 다른 OS에서 쓰게 되면 그 OS의 파일 관리자 명령을 추가한다.
   'POST /api/reveal': async ({ wt, body }) => {
     const { path } = (body ?? {}) as { path?: unknown };

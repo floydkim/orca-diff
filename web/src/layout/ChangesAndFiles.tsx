@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getWorktreeFiles } from '../api.ts';
+import { useContextMenu } from '../contextMenu.tsx';
+import { openFileHistory } from '../diff/FileHistoryDialog.tsx';
 import { useStore } from '../store.ts';
 import { ChangesTree, TreeSearchIcon, Twisty } from './ChangesTree.tsx';
 import { buildFileTree, type DirNode } from './changeTree.ts';
@@ -141,6 +143,10 @@ function ProjectFiles({ active, panelTabs, fileToReveal, onRevealDone }: RevealP
           aria-current={path === activePath || undefined}
           title={path}
           onClick={() => openFile(path)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            useContextMenu.getState().open(e.clientX, e.clientY, [{ label: '파일 이력 보기', onSelect: () => openFileHistory(path) }]);
+          }}
           style={{ paddingLeft: 24 + depth * 14 }}
         >
           <span className="name">{path.slice(path.lastIndexOf('/') + 1)}</span>

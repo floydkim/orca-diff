@@ -10,24 +10,27 @@ import { useStore } from '../store.ts';
 const statusLabel = { A: '새 파일', M: '수정', D: '삭제', R: '이름 변경' } as const;
 
 interface Props {
+  id: string;
   path: string;
+  sha?: string;
   reveal?: { line: number; column: number };
-  attach?: (editor: monaco.editor.ICodeEditor, path: string) => monaco.IDisposable | void;
+  attach?: (editor: monaco.editor.ICodeEditor, path: string, sha?: string) => monaco.IDisposable | void;
 }
 
-export function FileTab({ path, reveal, attach }: Props) {
+export function FileTab({ id, path, sha, reveal, attach }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const [content, setContent] = useState<string | null>(null);
+  const [snapshotError, setSnapshotError] = useState('');
   const refreshTick = useStore((s) => s.refreshTick);
   const toast = useStore((s) => s.toast);
   const font = useFontSettings();
 
-  const active = useStore(s => s.activeTabId === 'file:' + path);
+  const active = useStore(s => s.activeTabId === id);
   const openDiff = useStore(s => s.openDiff);
   const [changes, setChanges] = useState<{ kind: 'staged' | 'unstaged'; change: Change }[]>([]);
   useEffect(() => {
-    if (!active) return;
+    if (!active || sha) return;
     let cancelled = false;
     const load = async () => {
       const groups = await Promise.all((['staged', 'unstaged'] as const).map(async kind => {
@@ -40,17 +43,22 @@ export function FileTab({ path, reveal, attach }: Props) {
     refresh();
     window.addEventListener('focus', refresh);
     return () => { cancelled = true; window.removeEventListener('focus', refresh); };
-  }, [active, path, refreshTick, toast]);
+  }, [active, path, refreshTick, sha, toast]);
 
+  const fileRefreshTick = sha ? 0 : refreshTick;
   useEffect(() => {
     let cancelled = false;
-    getFile(path)
+    getFile(path, sha)
       .then((r) => !cancelled && setContent(r.content))
-      .catch((e: Error) => !cancelled && toast(`파일 로드 실패: ${e.message}`, 'error'));
+      .catch((e: Error) => {
+        if (cancelled) return;
+        if (sha) setSnapshotError(e.message);
+        else toast(`파일 로드 실패: ${e.message}`, 'error');
+      });
     return () => {
       cancelled = true;
     };
-  }, [path, refreshTick, toast]);
+  }, [path, fileRefreshTick, sha, toast]);
 
   useEffect(() => {
     if (!host.current) return;
@@ -60,7 +68,7 @@ export function FileTab({ path, reveal, attach }: Props) {
       model: monaco.editor.createModel('', languageOf(path)),
     });
     editorRef.current = editor;
-    const disposable = attach?.(editor, path);
+    const disposable = attach?.(editor, path, sha);
     return () => {
       disposable?.dispose();
       const model = editor.getModel();
@@ -68,7 +76,7 @@ export function FileTab({ path, reveal, attach }: Props) {
       model?.dispose();
       editorRef.current = null;
     };
-  }, [path, attach]);
+  }, [path, sha, attach]);
 
   useEffect(() => {
     editorRef.current?.updateOptions(editorFontOptions(font));
@@ -101,13 +109,14 @@ export function FileTab({ path, reveal, attach }: Props) {
   const [renderMarkdown, setRenderMarkdown] = useState(false);
   const ready = content !== null;
   useEffect(() => {
-    if (ready && editorRef.current) return rememberView('file:' + path, editorRef.current);
-  }, [ready, path]);
+    if (ready && editorRef.current) return rememberView(id, editorRef.current);
+  }, [ready, id]);
 
   return (
     <div className="diff-tab">
       <div className="diff-toolbar">
         <span className="path">{path}</span>
+        {sha && <code title={sha}>{sha.slice(0, 7)}</code>}
         {changes.map(({ kind, change }) => {
           const staged = kind === 'staged';
           const tip = staged
@@ -124,8 +133,9 @@ export function FileTab({ path, reveal, attach }: Props) {
         {/\.(md|markdown)$/i.test(path) && <button onClick={() => setRenderMarkdown(!renderMarkdown)}>{renderMarkdown ? '원문 보기' : '렌더 보기'}</button>}
         <span className="readonly">읽기 전용</span>
       </div>
+      {snapshotError && <div className="empty" role="alert">{snapshotError}</div>}
       {renderMarkdown && content !== null && <div className="markdown-pages"><MarkdownPage text={content} /></div>}
-      <div ref={host} className="monaco-host" style={{ display: renderMarkdown ? 'none' : 'block' }} />
+      <div ref={host} className="monaco-host" style={{ display: renderMarkdown || snapshotError ? 'none' : 'block' }} />
     </div>
   );
 }
